@@ -193,8 +193,17 @@ every applicable duration to five minutes. Review `Zones`, shutdown mode
 (`GracefulShutdown`), and restoration behavior in the resolved configuration;
 record them and keep them identical for both runs.
 
-Require zero standalone VM targets. An empty standalone-VM Action may be
-skipped; a skipped **VMSS shutdown** does not establish fault delivery.
+Require zero standalone VM targets. Inspect the resolved targets of **each**
+Action: the generic `vmZoneShutdown` / compute-shutdown Action also supports
+VMSS resources, despite its display name. It must not be assumed empty just
+because this scope contains no standalone VMs. If both shutdown Actions
+resolve to the same VMSS, stop: for this VMSS-only lab, obtain approval to
+remove the redundant generic `vmZoneShutdown` Action in Designer, retaining
+`vmssZoneShutdown`, then save and revalidate before either run. Keep that
+single-Action configuration unchanged for the comparison.
+
+An actually empty Action may be skipped; a skipped **VMSS shutdown** does not
+establish fault delivery.
 Validate permissions and inspect all resolved targets, not only the Scenario
 name or Workspace summary. If filtering cannot isolate the approved targets,
 stop and revise the configuration before running. Never widen the scope to
@@ -203,6 +212,24 @@ make validation pass.
 Download or record the saved configuration and its validation result. Establish
 who owns cancellation and the independently available recovery procedure.
 Keep Azure Portal access available outside the jump-box session.
+
+### If the portal shows `ValidationTargetsUnresolved`
+
+This means the portal did not receive resolved targets; it is not evidence
+that a fault ran, nor proof that additional permissions are needed. Confirm
+discovery Reader access, the VMSS-scoped execution grant, the explicit resource
+filter, and the zone mapping first. A physical zone such as
+`swedencentral-az1` must be checked against this subscription's logical-zone
+mapping, not inferred from its name.
+
+Refresh the resource view and revalidate without selecting Run. Validation
+is asynchronous: wait for a terminal result, not `Validating` or merely HTTP
+202. Inspect the latest configuration validation's `properties.status`,
+`resources`, `errors`, and decoded `executionPlanJson` through the REST API
+if the portal still shows an unresolved-target message. A successful backend
+validation with the expected resources can distinguish an outdated portal
+display from a current target-resolution failure; refresh or reopen the blade.
+Do not widen permissions or bypass the target review to clear the message.
 
 ## 5. Agree on measurements, stop conditions, and approvals
 
