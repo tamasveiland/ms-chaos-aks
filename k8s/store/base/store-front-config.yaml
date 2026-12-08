@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: store-front-nginx
+  namespace: chaos-store
+  labels:
+    app.kubernetes.io/name: store-front
+    app.kubernetes.io/managed-by: containerization-assist
+data:
+  default.conf: |
+    server {
+        listen 8080;
+        listen [::]:8080;
+        server_name localhost;
+        proxy_http_version 1.1;
+
+        location / {
+            root /usr/share/nginx/html;
+            index index.html index.htm;
+            try_files $uri $uri/ /index.html;
+        }
+
+        location = /health {
+            default_type application/json;
+            return 200 '{"status":"ok","version":"2.1.0"}';
+        }
+
+        location = /api/orders {
+            proxy_pass http://order-service:3000/;
+        }
+
+        location /api/orders/ {
+            proxy_pass http://order-service:3000/;
+        }
+
+        location = /api/products {
+            proxy_pass http://product-service:3002/;
+        }
+
+        location /api/products/ {
+            proxy_pass http://product-service:3002/;
+        }
+
+        error_page 500 502 503 504 /50x.html;
+        location = /50x.html {
+            root /usr/share/nginx/html;
+        }
+    }

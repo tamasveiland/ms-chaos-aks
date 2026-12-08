@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chaos-store
+  labels:
+    app.kubernetes.io/name: chaos-store
+    app.kubernetes.io/managed-by: containerization-assist

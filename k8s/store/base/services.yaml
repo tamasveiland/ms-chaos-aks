@@ -1,0 +1,73 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: chaos-store
+  labels:
+    app.kubernetes.io/name: rabbitmq
+    app.kubernetes.io/managed-by: containerization-assist
+spec:
+  type: ClusterIP
+  selector:
+    app: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-service
+  namespace: chaos-store
+  labels:
+    app.kubernetes.io/name: order-service
+    app.kubernetes.io/managed-by: containerization-assist
+spec:
+  type: ClusterIP
+  selector:
+    app: order-service
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-service
+  namespace: chaos-store
+  labels:
+    app.kubernetes.io/name: product-service
+    app.kubernetes.io/managed-by: containerization-assist
+spec:
+  type: ClusterIP
+  selector:
+    app: product-service
+  ports:
+    - name: http
+      port: 3002
+      targetPort: 3002
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: store-front
+  namespace: chaos-store
+  labels:
+    app.kubernetes.io/name: store-front
+    app.kubernetes.io/managed-by: containerization-assist
+  annotations:
+    service.beta.kubernetes.io/azure-load-balancer-internal: "true"
+    service.beta.kubernetes.io/azure-load-balancer-internal-subnet: aks
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Cluster
+  loadBalancerSourceRanges:
+    - 10.20.3.0/24
+  selector:
+    app: store-front
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

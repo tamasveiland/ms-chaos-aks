@@ -1,0 +1,23 @@
+{
+  "repository": "https://github.com/Azure-Samples/aks-store-demo",
+  "release": "2.2.0",
+  "commit": "fca8fe76b1763e1375f739d345f38c102bb39b96",
+  "manifest": "aks-store-quickstart.yaml",
+  "license": "MIT; see LICENSE",
+  "adaptations": [
+    "Private load balancer limited to the jump subnet; no public frontend.",
+    "Explicit vulnerable/resilient frontend profiles and backend-zone tokens.",
+    "Runtime-generated RabbitMQ Secret; no sample credentials.",
+    "Non-root containers, reduced privileges, revised resources and startup probes.",
+    "Mounted nginx ConfigMap fixes API subpath forwarding in the pinned 2.1.0 storefront; config checksum triggers frontend rollout.",
+    "Disposable RabbitMQ emptyDir, no management HTTP exposure.",
+    "Image index digests resolved from the upstream manifest's tags on 2026-12-07."
+  ],
+  "images": {
+    "store-front": "ghcr.io/azure-samples/aks-store-demo/store-front:2.1.0",
+    "product-service": "ghcr.io/azure-samples/aks-store-demo/product-service:2.1.0",
+    "order-service": "ghcr.io/azure-samples/aks-store-demo/order-service:2.1.0",
+    "rabbitmq": "rabbitmq:4.3.2-management-alpine",
+    "wait-for-rabbitmq": "busybox:1.37.0"
+  }
+}

@@ -55,3 +55,7 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Azure Developer CLI local environments and compiled Bicep
+.azure/
+infra/main.json

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AKS Store resilience observer</title>
+<script>
+  (() => {
+    const param = new URLSearchParams(window.location.search).get("scoutTheme");
+    const theme =
+      param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", theme);
+  })();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --cp-bg: #f7f4ef;
+  --cp-bg-elevated: #fcfbf8;
+  --cp-surface: #ffffff;
+  --cp-surface-soft: #f5f5f5;
+  --cp-border: #dedede;
+  --cp-border-strong: #919191;
+  --cp-text: #242424;
+  --cp-text-muted: #5c5c5c;
+  --cp-text-soft: #6f6f6f;
+  --cp-accent: #b11f4b;
+  --cp-accent-hover: #9a1a41;
+  --cp-accent-soft: rgba(177, 31, 75, 0.08);
+  --cp-accent-fg: #ffffff;
+  --cp-success: #16a34a;
+  --cp-danger: #dc2626;
+  --cp-warning: #f59e0b;
+  --cp-link: #0078d4;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+  --cp-overlay: rgba(255, 255, 255, 0.8);
+  --cp-panel: rgba(255, 255, 255, 0.86);
+  --cp-panel-strong: rgba(255, 255, 255, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.55);
+  --cp-highlight: rgba(177, 31, 75, 0.12);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --cp-bg: #3d3b3a;
+  --cp-bg-elevated: #343231;
+  --cp-surface: #292929;
+  --cp-surface-soft: #2e2e2e;
+  --cp-border: #474747;
+  --cp-border-strong: #5f5f5f;
+  --cp-text: #dedede;
+  --cp-text-muted: #919191;
+  --cp-text-soft: #b0b0b0;
+  --cp-accent: #fd8ea1;
+  --cp-accent-hover: #fb7b91;
+  --cp-accent-soft: rgba(253, 142, 161, 0.14);
+  --cp-accent-fg: #1a1a1a;
+  --cp-success: #4ade80;
+  --cp-danger: #f87171;
+  --cp-warning: #fbbf24;
+  --cp-link: #4da6ff;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+  --cp-overlay: rgba(41, 41, 41, 0.88);
+  --cp-panel: rgba(41, 41, 41, 0.72);
+  --cp-panel-strong: rgba(41, 41, 41, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.04);
+  --cp-highlight: rgba(253, 142, 161, 0.12);
+}
+body { margin: 32px auto; padding: 0 24px; max-width: 1100px; background: var(--cp-bg); color: var(--cp-text); font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif; }
+section { background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: 16px; padding: 20px; margin: 16px 0; }
+h1 { color: var(--cp-accent); }
+p { color: var(--cp-text-muted); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: Consolas, "Courier New", Courier, monospace; }
+.ok { color: var(--cp-success); }
+.bad { color: var(--cp-danger); }
+.unknown { color: var(--cp-warning); }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--cp-border); }
+#banner { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>AKS Store resilience observer</h1>
+<p id="configuration">Waiting for observer...</p>
+<p id="banner" class="unknown">No observations yet.</p>
+<section>
+<h2>Application signals</h2>
+<p>Metrics cover this entire session, not just the fault window. Sampling gaps are not proof of availability.
+Order health does not prove that the queue accepted an order.</p>
+<table><thead><tr><th>Signal</th><th>Latest</th><th>Success</th><th>p95 ms</th><th>Longest observed outage (s)</th><th>Max sample gap (s)</th></tr></thead><tbody id="signals"></tbody></table>
+</section>
+<section><h2>Node and pod observations</h2><pre id="cluster">Unknown</pre></section>
+<section><h2>Recent transitions</h2><pre id="history">Waiting...</pre></section>
+<script>
+const transitions = [];
+const previous = {};
+function transition(name, status) {
+  if (previous[name] !== status) {
+    transitions.unshift(`${new Date().toISOString()} ${name}: ${status}`);
+    transitions.splice(100);
+    previous[name] = status;
+  }
+}
+async function update() {
+  const banner = document.getElementById("banner");
+  try {
+    const response = await fetch("/state", {cache: "no-store", signal: AbortSignal.timeout(3000)});
+    if (!response.ok) throw new Error(`Observer HTTP ${response.status}`);
+    const state = await response.json();
+    if (Date.now() - Date.parse(state.serverUtc) > 5000) throw new Error("Observer state is stale");
+    document.getElementById("configuration").textContent =
+      `${state.configuration.storefrontUrl} | target ${state.configuration.targetZone} | started ${state.configuration.startedUtc}`;
+    const rows = document.getElementById("signals");
+    rows.replaceChildren();
+    let unknown = false;
+    for (const name of ["storefront", "catalog", "order-health"]) {
+      const sample = state.latest[name];
+      const metric = state.metrics[name] || {};
+      const stale = !sample || Date.now() - Date.parse(sample.completedUtc) > 5000;
+      const status = stale ? "UNKNOWN / STALE" : sample.success ? "OK" : `FAILED: ${sample.error}`;
+      unknown ||= stale || metric.samplingGaps > 0;
+      transition(name, status);
+      const row = rows.insertRow();
+      const values = [name, status, metric.successPercent == null ? "-" : `${metric.successPercent}%`,
+        metric.p95SuccessMs ?? "-", metric.observedLongestOutageSeconds ?? "-", metric.maxStartGapSeconds ?? "-"];
+      values.forEach((value, i) => {
+        const cell = row.insertCell();
+        cell.textContent = value;
+        if (i === 1) cell.className = stale ? "unknown" : sample.success ? "ok" : "bad";
+      });
+    }
+    const cluster = state.latest.cluster;
+    const stale = !cluster || Date.now() - Date.parse(cluster.completedUtc) > 15000;
+    const clusterText = stale ? "UNKNOWN: Kubernetes observation is stale." : !cluster.success ?
+      `UNKNOWN: ${cluster.error}` : [
+        ...cluster.nodes.map(n => `${n.name} | ${n.zone} | ${n.ready ? "Ready" : "NotReady"}`),
+        "",
+        ...cluster.pods.map(p => `${p.name} | ${p.zone || "unscheduled"} | ${p.ready && !p.terminating ? "Ready" : "NotReady/terminating"}`)
+      ].join("\n");
+    unknown ||= stale || !cluster.success;
+    transition("cluster", clusterText);
+    document.getElementById("cluster").textContent = clusterText;
+    document.getElementById("cluster").className = stale || !cluster.success ? "unknown" : "";
+    banner.textContent = unknown ? "Visibility incomplete: unknown/stale observations are NOT healthy." : "Observer active. Inspect each application signal below.";
+    banner.className = unknown ? "unknown" : "";
+  } catch (error) {
+    banner.textContent = `UNKNOWN: ${error.message}. Last displayed readings must not be treated as current.`;
+    banner.className = "bad";
+    transition("observer", banner.textContent);
+    document.querySelectorAll("#signals td:nth-child(2)").forEach(cell => { cell.textContent = "UNKNOWN / STALE"; cell.className = "unknown"; });
+    document.getElementById("cluster").textContent = "UNKNOWN: observer connection lost.";
+  }
+  document.getElementById("history").textContent = transitions.join("\n");
+}
+update();
+setInterval(update, 1000);
+</script>
+</body>
+</html>
