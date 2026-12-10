@@ -17,6 +17,12 @@ Once deployment and observation are healthy, follow the
 [first Chaos Studio demo plan](docs/02-first-chaos-demo-plan.md) for target
 verification, scoped execution access, the two approved runs, and recovery.
 
+For a separate proposed scenario combining sustained load, zonal worker-capacity
+loss, and healthy-zone autoscaling, see the
+[load and zone-loss scaling plan](docs/03-load-zone-loss-scaling-plan.md).
+This is documentation only; the additional pools, scaling configuration, and
+load test are not implemented or enabled.
+
 ## Step 1: infrastructure
 
 The infrastructure creates:

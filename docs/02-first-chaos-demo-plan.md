@@ -281,7 +281,16 @@ target zone, source snapshot, and private base URL:
 ```
 
 Set those variables in this window explicitly. Use the URL from
-`service/store-front`, not a pod port-forward. Open `http://127.0.0.1:8787/`.
+`service/store-front`, not a pod port-forward.
+
+```powershell
+$ip = kubectl get service store-front -n chaos-store `
+    -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
+"http://$ip"
+$storefrontUrl = "http://$ip"
+```
+
+Open `http://127.0.0.1:8787/`.
 Use a fresh evidence directory; the default creates one outside the repository.
 The 30-minute limit leaves room for baseline, a five-minute fault, and recovery.
 Do not start if too little observation time remains.
@@ -291,6 +300,13 @@ start the saved Scenario manually. Record run ID and UTC start time. Observe
 actual VM power state, node/pod state, and HTTP results; their transitions need
 not occur simultaneously. The frontend's hard zone pin prevents relocation to
 a healthy zone.
+
+Test faulty environment
+
+```powershell
+kubectl get nodes -L topology.kubernetes.io/zone
+kubectl describe pod -n chaos-store store-front-7fff5dc7f8-v9m9
+```
 
 All three HTTP probes traverse the frontend. Catalog and order-health failures
 during frontend loss do **not** prove backend failure; inspect backend pods,
